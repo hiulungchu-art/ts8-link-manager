@@ -587,19 +587,6 @@ body{
 .view-tab.active{color:var(--s-text);border-bottom-color:var(--s-line-chart)}
 .view-tab:focus-visible{outline:2px solid var(--s-line-chart);outline-offset:3px}
 .topbar{gap:16px;align-items:center}
-.project-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.project-actions [hidden]{display:none}
-.project-folder{text-decoration:none;min-height:40px;padding-inline:13px}
-.project-folder svg{flex:none}
-.folder-field{min-width:0}
-.folder-field .hint{line-height:1.6}
-.folder-field a{color:var(--accent-d);font-weight:600;text-underline-offset:3px}
-@media(max-width:700px){
-  .topbar .crumb{flex-basis:100%;overflow-wrap:anywhere}
-  .project-actions{width:100%}
-  .project-actions .btn{min-height:44px;justify-content:center}
-  .project-folder{flex:1}
-}
 .stats-shell{max-width:1180px;margin:0 auto}
 .stats-hero-inline{margin-bottom:24px}
 .stats-hero-inline .eyebrow{font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--s-muted);margin-bottom:8px}
@@ -874,6 +861,36 @@ textarea{min-height:72px;resize:vertical}
     overscroll-behavior:contain;
   }
 }
+
+/* The file view belongs to the project and shares the Part A tab row. */
+.pf-tab{display:inline-flex;align-items:center;gap:7px}
+.pf-tab svg{flex:none}
+.pf-tab small{font:inherit;font-size:.72rem;background:var(--accent-l);color:var(--accent-d);padding:1px 7px;border-radius:10px}
+.pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:28px}
+.pf-grid .tile{min-width:0;overflow-wrap:anywhere}
+.pf-grid .tile-title{line-height:1.45}
+.pf-grid .btn{text-decoration:none}
+.pf-grid .tile-url{line-height:1.6}
+.pf-grid .empty-slot{background:var(--paper);border-color:rgba(92,138,114,.42)}
+.pf-grid .dragover{border:2px solid var(--accent);background:var(--accent-l)}
+.pf-grid .tile-status{display:flex;align-items:center;gap:8px}
+.pf-grid .tile-status .hint{letter-spacing:0}
+.pf-mode{margin:-10px 0 26px;line-height:1.6}
+.pf-list{margin:0;list-style:none;padding:0;max-height:31vh;overflow:auto}
+.pf-list li{padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:.85rem;overflow-wrap:anywhere}
+.pf-list small{display:block;color:var(--mute);line-height:1.55}
+.pf-list .failed{color:var(--danger)}
+.pf-list .complete{color:var(--ok)}
+.pf-modal .hint{line-height:1.6;overflow-wrap:anywhere}
+.pf-modal .body{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.pf-modal .foot{align-items:center}
+.pf-modal .foot .hint{margin-right:auto}
+.pf-modal .field{min-width:0}
+@media(max-width:700px){
+  .pf-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .pf-grid .btn{min-height:40px;padding:8px 14px}
+  .pf-tab{padding-inline:13px}
+}
 </style>
 </head>
 <body class="site-body has-site-chrome">
@@ -916,15 +933,7 @@ textarea{min-height:72px;resize:vertical}
         <button type="button" class="view-tab" data-view="stats">Part B 統計</button>
       </div>
       <div class="crumb" id="crumb">請選擇或建立項目</div>
-      <div class="project-actions">
-        <a class="btn btn-primary project-folder" id="projectFolder" hidden target="_blank" rel="noopener noreferrer" title="在 Google Drive 上傳及查看 CDO 圖紙和現場相片">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg>
-          項目資料夾
-          <svg width="13" height="13" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg>
-        </a>
-        <button class="btn btn-ghost project-folder" id="setupFolder" hidden>＋ 連結資料夾</button>
-        <button class="btn btn-ghost" id="btnEditProject" style="display:none">編輯項目</button>
-      </div>
+      <button class="btn btn-ghost" id="btnEditProject" style="display:none">編輯項目</button>
     </div>
     <div class="content" id="content">
       <div class="empty"><div class="hint-lg">選擇左側項目開始。<br>Part A 與隔離日的 B1／B2 連結及 PDF 會顯示於此。</div></div>
@@ -941,36 +950,13 @@ textarea{min-height:72px;resize:vertical}
 
 <script src="./config.js"></script>
 <script src="./js/t.js"></script>
+<script src="./js/project-files.js?v=20261215a"></script>
 <script>
 (function(){
 const KEY='ts8_project_link_manager_v6';
 const KEY_V5='ts8_project_link_manager_v5';
 const CFG=(typeof window!=='undefined'&&window.TS8_CONFIG)||{};
 const DRIVE_FOLDER_ID=CFG.DRIVE_FOLDER_ID||'1FRJX-pH2gV_6bkv2HM9dt5S00Lmv_o2u';
-const PROJECT_FILES_ID='1wMBKxMWogRx9XsxlVkoXw48xa1M2JWPP';
-const driveFolderUrl=id=>'https://drive.google.com/drive/folders/'+id;
-// Store only a Drive folder ID. The shared project database never contains the files.
-function validFolderId(id){
-  return typeof id==='string' && /^[\w-]{10,128}$/.test(id) &&
-    id!==PROJECT_FILES_ID && id!==DRIVE_FOLDER_ID;
-}
-function readFolderId(raw){
-  if(!raw) return '';
-  try{
-    const u=new URL(raw);
-    const m=u.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)\/?$/);
-    if(u.origin==='https://drive.google.com' && !u.username && !u.password && m && validFolderId(m[1])) return m[1];
-  }catch(_){}
-  return null;
-}
-function renderProjectFolder(project){
-  const link=$('projectFolder');
-  const id=project && project.driveFolderId;
-  link.hidden=!validFolderId(id);
-  if(link.hidden) link.removeAttribute('href');
-  else link.href=driveFolderUrl(id);
-  $('setupFolder').hidden=!project || !link.hidden;
-}
 const UPLOAD_WEBAPP_URL=CFG.UPLOAD_WEBAPP_URL||'';
 const UPLOAD_SECRET=CFG.UPLOAD_SECRET||'';
 const SYNC_URL=UPLOAD_WEBAPP_URL;
@@ -996,59 +982,13 @@ const LINK_LABELS={
 const DAY_STATUS=['未開始','B1進行中','B1已提交','B2進行中','已完結'];
 const PART_STATUS=['草稿','審核中','已完成','擱置'];
 
-const SEED={
-  projects:[{
-    id:'p-blk-a-podium',
-    name:'Multi-function Area at Blk A Podium',
-    code:'',
-    jobNo:'J26159',
-    pm:'Regina Chan',
-    notes:'Blk A Podium 多用途場地 · TS8 消防工程',
-    createdAt:'2026-09-09',
-    partAs:[{
-      id:'pa-1',
-      label:'Part A #1',
-      eformId:'',
-      docNo:'CFSO-TS8-2026-0011',
-      status:'草稿',
-      notes:'',
-      links:[
-        {
-          id:'l-parta-pdf-001',
-          type:'pdf_parta',
-          label:'CFSO-TS8-2026-0011 Part A',
-          url:'https://drive.google.com/file/d/17d5bAVWCNG9pMkEKw4G8pz-Zoz07gRHC/view',
-          notes:'',
-          driveFileId:'17d5bAVWCNG9pMkEKw4G8pz-Zoz07gRHC',
-          sourceEmailId:''
-        }
-      ],
-      days:[
-        {
-          id:'d-20260909', date:'2026-09-09', label:'隔離日', partBSubmissionId:'', status:'未開始', notes:'',
-          links:[{id:'l1',type:'b1',label:'B1',url:'https://www.jotform.com/draft/01a0895170b870008b9179eb9c8073f82b6c',notes:'',driveFileId:'',sourceEmailId:''}]
-        },
-        {
-          id:'d-20260910', date:'2026-09-10', label:'隔離日', partBSubmissionId:'', status:'未開始', notes:'',
-          links:[{id:'l2',type:'b1',label:'B1',url:'https://www.jotform.com/draft/01a0895335d8700088bb4d006d7a18d0210a',notes:'',driveFileId:'',sourceEmailId:''}]
-        },
-        {
-          id:'d-20260911', date:'2026-09-11', label:'隔離日', partBSubmissionId:'', status:'未開始', notes:'',
-          links:[
-            {id:'l3',type:'b1',label:'B1',url:'https://www.jotform.com/draft/01a0893349f8700083cff7c5ddbdf42aac49',notes:'',driveFileId:'',sourceEmailId:''},
-            {id:'l4',type:'b2',label:'B2',url:'https://www.jotform.com/edit/6648191196608964059',notes:'',driveFileId:'',sourceEmailId:''}
-          ]
-        }
-      ]
-    }]
-  }],
-  meta:{ updatedAt:'2026-09-11T04:00:00.000Z', driveFolderName:'TS8 PDFs', driveFolderId:DRIVE_FOLDER_ID },
-  fsi:{ cases:[], meta:{} }
-};
+// Start clean on a new device. The existing cache and remote records remain authoritative.
+const SEED={projects:[],meta:{},fsi:{cases:[],meta:{}}};
 
 let db={projects:[]};
 let selectedProjectId=null;
 let selectedPartAId=null;
+let filesView=false;
 let searchQ='';
 let mainView=(location.hash==='#stats')?'stats':'links';
 let statsYearFilter='';
@@ -1255,6 +1195,7 @@ function dbSyncSig(d){
   for(let i=0;i<projects.length;i++){
     const pas=projects[i].partAs||[];
     partAs+=pas.length;
+    links+=(projects[i].projectFiles||[]).length;
     for(let j=0;j<pas.length;j++){
       const pa=pas[j];
       links+=(pa.links||[]).length;
@@ -1291,7 +1232,7 @@ function applyCloudDb(shared){
   }
   if(!Array.isArray(shared.projects)) return {changed:false};
   const before=dbSyncSig(db);
-  if(before && before===dbSyncSig(shared)){
+  if(before && before===dbSyncSig(shared) && JSON.stringify(db.projects.map(p=>p.projectFiles))===JSON.stringify(shared.projects.map(p=>p.projectFiles))){
     const at=(shared.meta&&shared.meta.updatedAt)||'';
     if(at) _lastCloudUpdatedAt=at;
     return {changed:false};
@@ -1445,6 +1386,7 @@ function matchQ(text){if(!searchQ.trim()) return true;return String(text).toLowe
 function projectMatches(p){
   if(!searchQ.trim()) return true;
   const bag=[p.name,p.code,p.jobNo,p.pm,p.notes];
+  for(const f of (p.projectFiles||[])) bag.push(f.label,f.name,f.notes);
   (p.partAs||[]).forEach(pa=>{
     bag.push(pa.label,pa.eformId,pa.docNo,pa.notes,pa.status);
     (pa.links||[]).forEach(l=>bag.push(l.label,l.url,l.type,l.notes));
@@ -1570,6 +1512,11 @@ function renderSidebar(){
 }
 
 
+const projectFiles=window.TS8ProjectFiles ? window.TS8ProjectFiles({
+  $,esc,uid,toast,save,render,shortUrl,clientMeta,fileToBase64,uploadPdfToDrive,
+  projectById:id=>db.projects.find(p=>p.id===id),
+  endpoint:UPLOAD_WEBAPP_URL,secret:UPLOAD_SECRET
+}) : null;
 function renderMain(){
 
   const p=proj();
@@ -1584,18 +1531,22 @@ function renderMain(){
   $('crumb').innerHTML=`<strong>${esc(p.name)}</strong>${p.jobNo?` · ${esc(p.jobNo)}`:''}${p.pm?` · ${esc(p.pm)}`:''}`;
   ensureSelectedPartA();
   const pas=p.partAs||[];
+  const showingFiles=projectFiles && (filesView || !pas.length);
   let html=`<div class="pa-tabs">`;
-  html+=pas.map(pa=>`<button class="pa-tab ${pa.id===selectedPartAId?'active':''}" data-act="select-pa" data-paid="${esc(pa.id)}">${esc(pa.label||'Part A')}</button>`).join('');
+  html+=pas.map(pa=>`<button class="pa-tab ${!showingFiles && pa.id===selectedPartAId?'active':''}" data-act="select-pa" data-paid="${esc(pa.id)}">${esc(pa.label||'Part A')}</button>`).join('');
+  if(projectFiles)html+=projectFiles.tab(p,showingFiles);
   html+=`<button class="pa-tab pa-tab-add" data-act="add-pa">＋ Part A</button></div>`;
-
-  const pa=partA();
-  if(!pa){
-    html+=`<div class="empty"><div class="hint-lg">尚未建立 Part A。</div>
-      <button class="btn btn-primary" data-act="add-pa">＋ 新增 Part A</button></div>`;
-    $('content').innerHTML=html;
+  if(showingFiles){
+    $('content').innerHTML=html+projectFiles.panel(p);
+    projectFiles.showMode();
     return;
   }
 
+  const pa=partA();
+  if(!pa){
+    $('content').innerHTML=html+'<div class="empty">未能載入圖紙及相片，請重新整理。</div>';
+    return;
+  }
   const scopePa='pa:'+pa.id;
   html+=`<div class="header-card"><div class="row">
     <div style="flex:1;min-width:200px">
@@ -2027,12 +1978,11 @@ function syncViewTabs(){
 
 function render(){
   const content=$('content');
-  const scrollKey=mainView+'|'+(selectedProjectId||'')+'|'+(selectedPartAId||'');
+  const scrollKey=mainView+'|'+(selectedProjectId||'')+'|'+(filesView?'files':selectedPartAId||'');
   const keepScroll=!!(content && content.dataset.scrollKey===scrollKey);
   const prevTop=keepScroll ? content.scrollTop : 0;
   renderSidebar();
   syncViewTabs();
-  renderProjectFolder(mainView==='links'?proj():null);
   if(mainView==='stats'){
     ensureChartJs().then(()=>renderStatsView()).catch(()=>renderStatsView());
   } else { destroyStatsCharts(); renderMain(); }
@@ -2066,11 +2016,6 @@ function openModal(cfg){
       <div class="field"><label>工程號碼</label><input id="m_job" value="${esc(p?p.jobNo||'':'')}" placeholder="J26159"></div>
       <div class="field"><label>項目經理</label><input id="m_pm" value="${esc(p?p.pm||'':'')}"></div>
       <div class="field"><label>建立日期</label><input type="date" id="m_created" value="${esc(p?p.createdAt||today():today())}"></div>
-      <div class="field span2 folder-field">
-        <label for="m_folder">項目資料夾 · CDO 圖紙及現場相片</label>
-        <input id="m_folder" type="url" autocomplete="off" aria-describedby="folderHelp" placeholder="https://drive.google.com/drive/folders/…" value="${p && validFolderId(p.driveFolderId)?driveFolderUrl(p.driveFolderId):''}">
-        <div class="hint" id="folderHelp"><a href="${driveFolderUrl(PROJECT_FILES_ID)}" target="_blank" rel="noopener noreferrer">開啟 Google Drive 的 Project Files ↗</a>，以項目名稱新增資料夾，複製資料夾連結貼到上面。請保留原有存取權限。清空連結會解除關聯，檔案仍會保留。</div>
-      </div>
       <div class="field span2"><label>備註</label><textarea id="m_notes">${esc(p?p.notes||'':'')}</textarea></div>
     </div>`;
     if(p) danger=`<button class="btn btn-danger" id="m_del" style="margin-right:auto">刪除項目</button>`;
@@ -2254,24 +2199,15 @@ function saveModal(){
   const cfg=modalMode; if(!cfg) return;
   if(cfg.kind==='project'){
     const name=$('m_name').value.trim(); if(!name){toast('請填項目名稱', true);return}
-    const driveFolderId=readFolderId($('m_folder').value.trim());
-    if(driveFolderId===null){
-      toast('請貼上個別項目的 Google Drive 資料夾連結',true);
-      $('m_folder').focus(); return;
-    }
-    if(driveFolderId && db.projects.some(p=>p.id!==cfg.id && p.driveFolderId===driveFolderId)){
-      toast('這個資料夾已連結至另一個項目',true);
-      $('m_folder').focus(); return;
-    }
     if(cfg.id){
       const p=db.projects.find(x=>x.id===cfg.id);
-      if(!p){toast('找不到此項目，請重新開啟',true);return}
-      p.driveFolderId=driveFolderId;
+      if(!p){toast('找不到項目',true);return}
       Object.assign(p,{name,code:$('m_code').value.trim(),jobNo:$('m_job').value.trim(),pm:$('m_pm').value.trim(),createdAt:$('m_created').value,notes:$('m_notes').value.trim()});
     }else{
-      const p={id:uid('p'),name,code:$('m_code').value.trim(),jobNo:$('m_job').value.trim(),pm:$('m_pm').value.trim(),createdAt:$('m_created').value||today(),notes:$('m_notes').value.trim(),partAs:[]};
-      p.driveFolderId=driveFolderId;
+      const p={id:uid('p'),name,code:$('m_code').value.trim(),jobNo:$('m_job').value.trim(),pm:$('m_pm').value.trim(),createdAt:$('m_created').value||today(),notes:$('m_notes').value.trim(),partAs:[],projectFiles:[]};
       db.projects.push(p); selectedProjectId=p.id; selectedPartAId=null;
+      filesView=true;
+      if(mainView==='stats'){ mainView='links'; history.replaceState(null,'',location.pathname+location.search); }
     }
     toast('已儲存');
   }
@@ -2282,6 +2218,7 @@ function saveModal(){
     if(cfg.paid){
       const pa=p.partAs.find(x=>x.id===cfg.paid); Object.assign(pa,data);
     }else{
+      filesView=false;
       const pa={id:uid('pa'),...data,links:[],days:[]}; p.partAs.push(pa); selectedPartAId=pa.id;
     }
     toast('已儲存 Part A');
@@ -2369,11 +2306,6 @@ window.addEventListener('hashchange',()=>{
   if(next!==mainView){ mainView=next; render(); }
 });
 $('btnEditProject').onclick=()=>{if(selectedProjectId) openModal({kind:'project',id:selectedProjectId})};
-$('setupFolder').onclick=()=>{
-  if(!proj()) return;
-  openModal({kind:'project',id:selectedProjectId});
-  $('m_folder').focus();
-};
 (function(){
   const gs=$('globalSearch'); if(!gs) return;
   let t=null;
@@ -2409,6 +2341,8 @@ $('content').addEventListener('change',e=>{
 $('content').addEventListener('click',e=>{
   const t=e.target.closest('[data-act]'); if(!t) return;
   const act=t.getAttribute('data-act');
+  if(act==='project-files'){filesView=true;render();return}
+  if(act.startsWith('pf-')){projectFiles.action(t,proj());return}
   // Prevent parent toggle handlers from also firing when a child control was intended
   if(act==='edit-day'||act==='edit-pa'||act==='add-day'||act==='expand-days'||act==='collapse-days'||act==='paste-slot'||act==='edit-slot'||act==='upload-slot'||act==='del-slot'||act==='select-pa'||act==='add-pa'){
     e.stopPropagation();
@@ -2455,6 +2389,7 @@ $('content').addEventListener('click',e=>{
     return;
   }
   if(act==='select-pa'){
+    filesView=false;
     selectedPartAId=t.getAttribute('data-paid');
     dayFilterQ=''; dayFilterStatus=''; dayFilterFrom=''; dayFilterTo='';
     render(); return;
@@ -2487,7 +2422,11 @@ $('content').addEventListener('click',e=>{
   }
 });
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('show')) closeModal()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('modal').classList.contains('show')){
+    if(projectFiles && projectFiles.isOpen()) projectFiles.close(); else closeModal();
+  }
+});
 
 load();
 selectedProjectId=db.projects[0]?db.projects[0].id:null;
