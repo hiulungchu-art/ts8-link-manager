@@ -587,6 +587,19 @@ body{
 .view-tab.active{color:var(--s-text);border-bottom-color:var(--s-line-chart)}
 .view-tab:focus-visible{outline:2px solid var(--s-line-chart);outline-offset:3px}
 .topbar{gap:16px;align-items:center}
+.project-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.project-actions [hidden]{display:none}
+.project-folder{text-decoration:none;min-height:40px;padding-inline:13px}
+.project-folder svg{flex:none}
+.folder-field{min-width:0}
+.folder-field .hint{line-height:1.6}
+.folder-field a{color:var(--accent-d);font-weight:600;text-underline-offset:3px}
+@media(max-width:700px){
+  .topbar .crumb{flex-basis:100%;overflow-wrap:anywhere}
+  .project-actions{width:100%}
+  .project-actions .btn{min-height:44px;justify-content:center}
+  .project-folder{flex:1}
+}
 .stats-shell{max-width:1180px;margin:0 auto}
 .stats-hero-inline{margin-bottom:24px}
 .stats-hero-inline .eyebrow{font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--s-muted);margin-bottom:8px}
@@ -903,7 +916,15 @@ textarea{min-height:72px;resize:vertical}
         <button type="button" class="view-tab" data-view="stats">Part B 統計</button>
       </div>
       <div class="crumb" id="crumb">請選擇或建立項目</div>
-      <button class="btn btn-ghost" id="btnEditProject" style="display:none">編輯項目</button>
+      <div class="project-actions">
+        <a class="btn btn-primary project-folder" id="projectFolder" hidden target="_blank" rel="noopener noreferrer" title="在 Google Drive 上傳及查看 CDO 圖紙和現場相片">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg>
+          項目資料夾
+          <svg width="13" height="13" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg>
+        </a>
+        <button class="btn btn-ghost project-folder" id="setupFolder" hidden>＋ 連結資料夾</button>
+        <button class="btn btn-ghost" id="btnEditProject" style="display:none">編輯項目</button>
+      </div>
     </div>
     <div class="content" id="content">
       <div class="empty"><div class="hint-lg">選擇左側項目開始。<br>Part A 與隔離日的 B1／B2 連結及 PDF 會顯示於此。</div></div>
@@ -926,6 +947,30 @@ const KEY='ts8_project_link_manager_v6';
 const KEY_V5='ts8_project_link_manager_v5';
 const CFG=(typeof window!=='undefined'&&window.TS8_CONFIG)||{};
 const DRIVE_FOLDER_ID=CFG.DRIVE_FOLDER_ID||'1FRJX-pH2gV_6bkv2HM9dt5S00Lmv_o2u';
+const PROJECT_FILES_ID='1wMBKxMWogRx9XsxlVkoXw48xa1M2JWPP';
+const driveFolderUrl=id=>'https://drive.google.com/drive/folders/'+id;
+// Store only a Drive folder ID. The shared project database never contains the files.
+function validFolderId(id){
+  return typeof id==='string' && /^[\w-]{10,128}$/.test(id) &&
+    id!==PROJECT_FILES_ID && id!==DRIVE_FOLDER_ID;
+}
+function readFolderId(raw){
+  if(!raw) return '';
+  try{
+    const u=new URL(raw);
+    const m=u.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)\/?$/);
+    if(u.origin==='https://drive.google.com' && !u.username && !u.password && m && validFolderId(m[1])) return m[1];
+  }catch(_){}
+  return null;
+}
+function renderProjectFolder(project){
+  const link=$('projectFolder');
+  const id=project && project.driveFolderId;
+  link.hidden=!validFolderId(id);
+  if(link.hidden) link.removeAttribute('href');
+  else link.href=driveFolderUrl(id);
+  $('setupFolder').hidden=!project || !link.hidden;
+}
 const UPLOAD_WEBAPP_URL=CFG.UPLOAD_WEBAPP_URL||'';
 const UPLOAD_SECRET=CFG.UPLOAD_SECRET||'';
 const SYNC_URL=UPLOAD_WEBAPP_URL;
@@ -1987,6 +2032,7 @@ function render(){
   const prevTop=keepScroll ? content.scrollTop : 0;
   renderSidebar();
   syncViewTabs();
+  renderProjectFolder(mainView==='links'?proj():null);
   if(mainView==='stats'){
     ensureChartJs().then(()=>renderStatsView()).catch(()=>renderStatsView());
   } else { destroyStatsCharts(); renderMain(); }
@@ -2020,6 +2066,11 @@ function openModal(cfg){
       <div class="field"><label>工程號碼</label><input id="m_job" value="${esc(p?p.jobNo||'':'')}" placeholder="J26159"></div>
       <div class="field"><label>項目經理</label><input id="m_pm" value="${esc(p?p.pm||'':'')}"></div>
       <div class="field"><label>建立日期</label><input type="date" id="m_created" value="${esc(p?p.createdAt||today():today())}"></div>
+      <div class="field span2 folder-field">
+        <label for="m_folder">項目資料夾 · CDO 圖紙及現場相片</label>
+        <input id="m_folder" type="url" autocomplete="off" aria-describedby="folderHelp" placeholder="https://drive.google.com/drive/folders/…" value="${p && validFolderId(p.driveFolderId)?driveFolderUrl(p.driveFolderId):''}">
+        <div class="hint" id="folderHelp"><a href="${driveFolderUrl(PROJECT_FILES_ID)}" target="_blank" rel="noopener noreferrer">開啟 Google Drive 的 Project Files ↗</a>，以項目名稱新增資料夾，複製資料夾連結貼到上面。請保留原有存取權限。清空連結會解除關聯，檔案仍會保留。</div>
+      </div>
       <div class="field span2"><label>備註</label><textarea id="m_notes">${esc(p?p.notes||'':'')}</textarea></div>
     </div>`;
     if(p) danger=`<button class="btn btn-danger" id="m_del" style="margin-right:auto">刪除項目</button>`;
@@ -2203,11 +2254,23 @@ function saveModal(){
   const cfg=modalMode; if(!cfg) return;
   if(cfg.kind==='project'){
     const name=$('m_name').value.trim(); if(!name){toast('請填項目名稱', true);return}
+    const driveFolderId=readFolderId($('m_folder').value.trim());
+    if(driveFolderId===null){
+      toast('請貼上個別項目的 Google Drive 資料夾連結',true);
+      $('m_folder').focus(); return;
+    }
+    if(driveFolderId && db.projects.some(p=>p.id!==cfg.id && p.driveFolderId===driveFolderId)){
+      toast('這個資料夾已連結至另一個項目',true);
+      $('m_folder').focus(); return;
+    }
     if(cfg.id){
       const p=db.projects.find(x=>x.id===cfg.id);
+      if(!p){toast('找不到此項目，請重新開啟',true);return}
+      p.driveFolderId=driveFolderId;
       Object.assign(p,{name,code:$('m_code').value.trim(),jobNo:$('m_job').value.trim(),pm:$('m_pm').value.trim(),createdAt:$('m_created').value,notes:$('m_notes').value.trim()});
     }else{
       const p={id:uid('p'),name,code:$('m_code').value.trim(),jobNo:$('m_job').value.trim(),pm:$('m_pm').value.trim(),createdAt:$('m_created').value||today(),notes:$('m_notes').value.trim(),partAs:[]};
+      p.driveFolderId=driveFolderId;
       db.projects.push(p); selectedProjectId=p.id; selectedPartAId=null;
     }
     toast('已儲存');
@@ -2306,6 +2369,11 @@ window.addEventListener('hashchange',()=>{
   if(next!==mainView){ mainView=next; render(); }
 });
 $('btnEditProject').onclick=()=>{if(selectedProjectId) openModal({kind:'project',id:selectedProjectId})};
+$('setupFolder').onclick=()=>{
+  if(!proj()) return;
+  openModal({kind:'project',id:selectedProjectId});
+  $('m_folder').focus();
+};
 (function(){
   const gs=$('globalSearch'); if(!gs) return;
   let t=null;
