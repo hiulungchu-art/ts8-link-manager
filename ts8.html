@@ -950,7 +950,7 @@ textarea{min-height:72px;resize:vertical}
 
 <script src="./config.js"></script>
 <script src="./js/t.js"></script>
-<script src="./js/project-files.js?v=20261215a"></script>
+<script src="./js/project-files.js?v=20261215b"></script>
 <script>
 (function(){
 const KEY='ts8_project_link_manager_v6';
@@ -1513,7 +1513,7 @@ function renderSidebar(){
 
 
 const projectFiles=window.TS8ProjectFiles ? window.TS8ProjectFiles({
-  $,esc,uid,toast,save,render,shortUrl,clientMeta,fileToBase64,uploadPdfToDrive,
+  $,esc,uid,toast,save,render,shortUrl,clientMeta,fileToBase64,
   projectById:id=>db.projects.find(p=>p.id===id),
   endpoint:UPLOAD_WEBAPP_URL,secret:UPLOAD_SECRET
 }) : null;

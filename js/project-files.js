@@ -39,7 +39,7 @@ window.TS8ProjectFiles = function (api) {
   }
   function fileTile(f,kind){
     const url=fileId(f.url)?f.url:'';
-    const note=[f.date,f.size?size(f.size):'',f.format==='photo-pdf'?'PDF 內附原相':''].filter(Boolean).join(' · ');
+    const note=[f.date,f.size?size(f.size):''].filter(Boolean).join(' · ');
     return `<div class="tile">
       <div class="tile-eyebrow">${types[kind].tag}</div>
       <div class="tile-title">${esc(f.label||f.name||types[kind].title)}</div>
@@ -68,9 +68,8 @@ window.TS8ProjectFiles = function (api) {
   async function showMode(){
     const hint=$('pfMode');
     try{
-      const mode=await service();
-      hint.textContent=mode==='native'?'原檔存入此項目的 Drive 資料夾 · 每份上限 9 MB':
-        '沿用 Part A PDF 的連結分享設定。每張相片會另存為 PDF，內附原相。私人檔案可貼上現有 Drive 連結。';
+      await service();
+      hint.textContent='原檔存入此項目的 Drive 資料夾 · 每份上限 9 MB';
     }catch(_){hint.textContent='未能確認上傳設定，選擇檔案時會再試。仍可貼上現有 Drive 連結。'}
   }
   async function service(){
@@ -80,7 +79,6 @@ window.TS8ProjectFiles = function (api) {
       if(!r.ok) throw Error('未能連接上傳服務');
       const info=await r.json();
       if(info.ok && info.projectFilesVersion===1) return 'native';
-      if(info.ok && Array.isArray(info.ops) && info.ops.includes('upload')) return 'pdf';
       throw Error('未能確認上傳服務的版本');
     })();
     try{return await servicePromise}catch(e){servicePromise=null;throw e}
@@ -99,65 +97,8 @@ window.TS8ProjectFiles = function (api) {
     throw Error('請選擇有效的 '+types[kind].hint+' 檔案');
   }
 
-  // For the original PDF-only deployment: create a normal, viewable PDF
-  // with a JPEG preview and a byte-for-byte original in its Attachments pane.
-  function photoPdf(original,preview,w,h,mime,name){
-    const enc=new TextEncoder(),parts=[],offsets=[0];let bytes=0;
-    function add(value){const buf=typeof value==='string'?enc.encode(value):value;parts.push(buf);bytes+=buf.length}
-    function obj(n,dict,stream){
-      offsets[n]=bytes;
-      add(n+' 0 obj\n<< '+dict+(stream?' /Length '+stream.length:'')+' >>\n');
-      if(stream){add('stream\n');add(stream);add('\nendstream\n')}
-      add('endobj\n');
-    }
-    const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime];
-    const fallback='original.'+ext;
-    let utf='FEFF';
-    for(let i=0;i<name.length;i++) utf+=name.charCodeAt(i).toString(16).padStart(4,'0');
-    const pw=Math.max(1,Math.round(w*792/Math.max(w,h))),ph=Math.max(1,Math.round(h*792/Math.max(w,h)));
-    add('%PDF-1.7\n%âãÏÓ\n');
-    obj(1,'/Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [('+fallback+') 6 0 R] >> >>');
-    obj(2,'/Type /Pages /Count 1 /Kids [3 0 R]');
-    obj(3,'/Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im 4 0 R >> >> /Contents 5 0 R');
-    obj(4,'/Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode',preview);
-    obj(5,'',enc.encode('q '+pw+' 0 0 '+ph+' 0 0 cm /Im Do Q'));
-    obj(6,'/Type /Filespec /F ('+fallback+') /UF <'+utf+'> /EF << /F 7 0 R /UF 7 0 R >>');
-    obj(7,'/Type /EmbeddedFile /Subtype /'+mime.replace('/','#2F')+' /Params << /Size '+original.length+' >>',original);
-    const xref=bytes;
-    add('xref\n0 8\n0000000000 65535 f \n');
-    for(const n of offsets.slice(1))add(String(n).padStart(10,'0')+' 00000 n \n');
-    add('trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
-    return new Blob(parts,{type:'application/pdf'});
-  }
-  async function wrapPhoto(file,mime){
-    const original=new Uint8Array(await file.arrayBuffer());
-    const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
-    try{
-      const canvas=document.createElement('canvas');
-      for(const limit of [2400,1440,760,320]){
-        const scale=Math.min(1,limit/Math.max(bitmap.width,bitmap.height));
-        canvas.width=Math.max(1,Math.round(bitmap.width*scale));
-        canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-        const ctx=canvas.getContext('2d');
-        ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-        const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
-        if(!jpg)throw Error('未能建立相片預覽');
-        if(jpg.size+file.size+5500>maxSize)continue;
-        const pdf=photoPdf(original,new Uint8Array(await jpg.arrayBuffer()),canvas.width,canvas.height,mime,file.name);
-        if(pdf.size<=maxSize)return pdf;
-      }
-      throw Error('相片連預覽超過 9 MB，請用「貼上連結」');
-    }finally{bitmap.close()}
-  }
   async function upload(file,kind,project,mode){
     const mime=await identify(file,kind);
-    if(mode==='pdf'){
-      const blob=kind==='photo'?await wrapPhoto(file,mime):file;
-      const name=[project.name,project.jobNo,kind==='photo'?'Photo':'CDO',file.name.replace(/\.pdf$/i,'')].filter(Boolean).join(' - ')+'.pdf';
-      const result=await api.uploadPdfToDrive(new File([blob],name,{type:'application/pdf'}));
-      return {...result,format:kind==='photo'?'photo-pdf':'pdf'};
-    }
     if(mode!=='native')throw Error('上傳服務尚未就緒');
     const payload={...api.clientMeta(),secret:api.secret,op:'projectFile',filename:file.name,mimeType:mime,
       base64:await api.fileToBase64(file),projectId:project.id,projectName:project.name,jobNo:project.jobNo||'',
@@ -245,10 +186,7 @@ window.TS8ProjectFiles = function (api) {
       return;
     }
     if(current!==c)return;
-    $('pfInfo').textContent=mode==='native'
-      ?'檔案會以原格式存入項目資料夾，沿用 Drive 資料夾權限。每個上限 9 MB。'
-      :(c.kind==='photo'?'每張相片會存成一份 PDF，內附原相。相片連預覽上限 9 MB。':'每份 PDF 上限 9 MB。')+
-        '與 Part A PDF 一樣存入 TS8 PDFs，知道連結的人可檢視。私人檔案請用「貼上連結」。';
+    $('pfInfo').textContent='檔案會以原格式存入項目資料夾，沿用 Drive 資料夾權限。每個上限 9 MB。';
     submit.disabled=false;
     const finished=new Set();
     submit.onclick=async()=>{
@@ -286,6 +224,13 @@ window.TS8ProjectFiles = function (api) {
       submit.textContent='重試未完成項目';submit.disabled=!failed;
     };
   }
+  // Keep the real input mounted while a mobile file picker or camera is open.
+  // A Firestore redraw can replace the project tiles without losing the selection.
+  const picker=document.createElement('input');
+  picker.type='file';
+  picker.hidden=true;
+  picker.id='projectFilePicker';
+  document.body.appendChild(picker);
   function action(button,p){
     if(!p||current)return;
     const {act,kind,fid}=button.dataset;
@@ -300,9 +245,13 @@ window.TS8ProjectFiles = function (api) {
       return;
     }
     if(act==='pf-edit'||act==='pf-link'){editLink(c);return}
-    const picker=document.createElement('input');
-    picker.type='file';picker.accept=types[kind].accept;picker.multiple=!old;
-    picker.onchange=()=>review(c,picker.files);
+    picker.value='';
+    picker.accept=types[kind].accept;picker.multiple=!old;
+    picker.onchange=()=>{
+      const selected=Array.from(picker.files);
+      picker.value='';
+      review(c,selected);
+    };
     picker.click();
   }
   for(const event of ['dragover','dragleave','drop']){
